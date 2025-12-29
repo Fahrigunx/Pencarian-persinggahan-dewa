@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gema Abyss: Pencarian Dewa</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --accent-color: #bb86fc;
+            --danger-color: #cf6679;
+            --success-color: #03dac6;
+            --rare-color: #3b82f6;
+            --epic-color: #8b5cf6;
+            --legendary-color: #ffd700;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 800px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* HEADER & STATS */
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+
+        h1 { margin: 0; color: var(--accent-color); text-shadow: 0 0 10px rgba(187, 134, 252, 0.5); }
+        .subtitle { font-size: 0.9em; color: #888; }
+
+        .stats-panel {
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-row { display: flex; justify-content: space-between; align-items: center; }
+        .stat-label { color: #aaa; }
+        .stat-val { font-weight: bold; }
+
+        .hearts { color: var(--danger-color); font-size: 1.2em; }
+        
+        .hp-bar-container {
+            width: 100%;
+            background: #333;
+            height: 10px;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .hp-bar-fill {
+            height: 100%;
+            background: var(--danger-color);
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+
+        /* GAME LOG */
+        #game-log {
+            flex-grow: 1;
+            height: 300px;
+            background: #000;
+            border: 1px solid #444;
+            border-radius: 5px;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 0.95em;
+            line-height: 1.5;
+            box-shadow: inset 0 0 10px #000;
+        }
+
+        .log-entry { margin-bottom: 8px; border-bottom: 1px solid #222; padding-bottom: 4px; }
+        .log-info { color: #888; font-style: italic; }
+        .log-combat { color: var(--danger-color); }
+        .log-loot { color: var(--success-color); }
+        .log-event { color: var(--accent-color); }
+        
+        /* CONTROLS */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            background: #333;
+            color: white;
+            border: 1px solid var(--accent-color);
+            padding: 12px;
+            font-family: inherit;
+            font-size: 1em;
+            cursor: pointer;
+            transition: 0.2s;
+            border-radius: 5px;
+        }
+
+        button:hover { background: var(--accent-color); color: #000; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; border-color: #555; }
+        
+        .btn-reset { border-color: var(--danger-color); }
+        .btn-reset:hover { background: var(--danger-color); color: white; }
+
+        /* INVENTORY MODAL */
+        #inventory-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #1e1e1e;
+            width: 90%;
+            max-width: 500px;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--accent-color);
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .inv-list {
+            overflow-y: auto;
+            margin-top: 10px;
+            flex-grow: 1;
+        }
+
+        .inv-item {
+            background: #2a2a2a;
+            padding: 10px;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 4px;
+        }
+
+        .item-common { border-left: 3px solid #fff; }
+        .item-rare { border-left: 3px solid var(--rare-color); color: var(--rare-color); }
+        .item-epic { border-left: 3px solid var(--epic-color); color: var(--epic-color); }
+        .item-legendary { border-left: 3px solid var(--legendary-color); color: var(--legendary-color); font-weight: bold; text-shadow: 0 0 5px rgba(255, 215, 0, 0.3); }
+
+        .close-btn { margin-top: 10px; background: var(--danger-color); border: none; }
+
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <header>
+        <h1>GEMA ABYSS</h1>
+        <div class="subtitle">Misi: Mencari Persinggahan Dewa</div>
+    </header>
+
+    <div class="stats-panel">
+        <div class="stat-row" style="grid-column: span 2;">
+            <span class="stat-label">Kedalaman:</span>
+            <span class="stat-val" id="disp-depth">0m</span>
+        </div>
+        <div class="stat-row" style="grid-column: span 2;">
+            <span class="stat-label">Nyawa:</span>
+            <span class="hearts" id="disp-lives">♥♥♥</span>
+        </div>
+        <div class="stat-row" style="grid-column: span 2; display: block;">
+            <div style="display: flex; justify-content: space-between;">
+                <span class="stat-label">Kesehatan:</span>
+                <span class="stat-val" id="disp-hp-text">100/100</span>
+            </div>
+            <div class="hp-bar-container">
+                <div class="hp-bar-fill" id="disp-hp-bar"></div>
+            </div>
+        </div>
+        
+        <div class="stat-row"><span class="stat-label">⚔️ Kekuatan:</span> <span class="stat-val" id="disp-str">10</span></div>
+        <div class="stat-row"><span class="stat-label">🛡️ Pertahanan:</span> <span class="stat-val" id="disp-def">5</span></div>
+        <div class="stat-row"><span class="stat-label">⚡ Kelincahan:</span> <span class="stat-val" id="disp-agi">5</span></div>
+    </div>
+
+    <div id="game-log">
+        <div class="log-entry log-info">Selamat datang di mulut gua misterius...</div>
+        <div class="log-entry log-info">Legenda mengatakan 'Persinggahan Dewa' ada di dasar terdalam.</div>
+        <div class="log-entry log-info">Persiapkan dirimu.</div>
+    </div>
+
+    <div class="controls">
+        <button onclick="explore()">Jelajahi Gua</button>
+        <button onclick="openInventory()">Tas (Inventory)</button>
+        <button class="btn-reset" onclick="hardReset()">Reset Game</button>
+    </div>
+</div>
+
+<div id="inventory-modal">
+    <div class="modal-content">
+        <h2>Tas Penyimpanan</h2>
+        <div id="inventory-list" class="inv-list">
+            </div>
+        <button class="close-btn" onclick="closeInventory()">Tutup</button>
+    </div>
+</div>
+
+<script>
+/* --- DATA DATABASE --- */
+const ENEMY_TYPES = [
+    { name: "Kelelawar Raksasa", baseStr: 5, baseHp: 20, exp: 5 },
+    { name: "Laba-laba Gua", baseStr: 8, baseHp: 30, exp: 8 },
+    { name: "Goblin Liar", baseStr: 12, baseHp: 45, exp: 12 },
+    { name: "Roh Penasaran", baseStr: 15, baseHp: 40, exp: 15 }, // High damage, low HP
+    { name: "Golem Batu", baseStr: 20, baseHp: 80, exp: 25 },
+    { name: "Ular Bayangan", baseStr: 25, baseHp: 60, exp: 30 },
+    { name: "Penjaga Kuno", baseStr: 35, baseHp: 120, exp: 50 },
+    { name: "Naga Abyss", baseStr: 50, baseHp: 200, exp: 100 } // Boss tier
+];
+
+const ITEMS_DB = {
+    weapons: [
+        { name: "Pedang Karat", str: 2, rarity: "common" },
+        { name: "Pisau Belati", str: 4, agi: 2, rarity: "common" },
+        { name: "Kapak Besi", str: 8, rarity: "rare" },
+        { name: "Katana Bayangan", str: 12, agi: 5, rarity: "epic" },
+        { name: "Tombak Dewa Perang", str: 25, def: 5, rarity: "legendary" }
+    ],
+    armors: [
+        { name: "Baju Kain", def: 2, rarity: "common" },
+        { name: "Rompi Kulit", def: 5, rarity: "common" },
+        { name: "Zirah Besi", def: 10, agi: -2, rarity: "rare" },
+        { name: "Jubah Kegelapan", def: 15, agi: 5, rarity: "epic" },
+        { name: "Zirah Naga Emas", def: 30, str: 5, rarity: "legendary" }
+    ],
+    accessories: [ // Agility & misc
+        { name: "Sepatu Usang", agi: 2, rarity: "common" },
+        { name: "Cincin Kayu", def: 1, rarity: "common" },
+        { name: "Sepatu Angin", agi: 8, rarity: "rare" },
+        { name: "Jimat Keberuntungan", str: 2, def: 2, agi: 2, rarity: "epic" },
+        { name: "Sayap Hermes", agi: 20, rarity: "legendary" }
+    ],
+    consumables: [
+        { name: "Ramuan Kecil", heal: 30, type: "heal", rarity: "common" },
+        { name: "Ramuan Besar", heal: 60, type: "heal", rarity: "rare" },
+        { name: "Elixir Dewa", heal: 100, type: "heal", rarity: "epic" },
+        { name: "Kristal Kebangkitan", life: 1, type: "life", rarity: "legendary" } // Adds life
+    ]
+};
+
+/* --- GAME STATE --- */
+let player = {
+    lives: 3,
+    maxHp: 100,
+    hp: 100,
+    str: 10,
+    def: 5,
+    agi: 5,
+    depth: 0,
+    inventory: [],
+    equipped: {
+        weapon: null,
+        armor: null,
+        accessory: null
+    }
+};
+
+/* --- CORE FUNCTIONS --- */
+
+function initGame() {
+    const savedData = localStorage.getItem('gemaAbyssSave');
+    if (savedData) {
+        player = JSON.parse(savedData);
+        log("Selamat datang kembali, Petualang. Progress dimuat.", "log-info");
+    }
+    updateUI();
+}
+
+function saveGame() {
+    localStorage.setItem('gemaAbyssSave', JSON.stringify(player));
+}
+
+function hardReset() {
+    if(confirm("Apakah Anda yakin ingin mengulang dari awal? Semua progress akan hilang.")) {
+        localStorage.removeItem('gemaAbyssSave');
+        location.reload();
+    }
+}
+
+function log(msg, className = "") {
+    const logEl = document.getElementById('game-log');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${className}`;
+    entry.innerText = `> ${msg}`;
+    logEl.appendChild(entry);
+    logEl.scrollTop = logEl.scrollHeight;
+}
+
+function updateUI() {
+    document.getElementById('disp-depth').innerText = player.depth + "m";
+    
+    // Lives logic
+    let hearts = "";
+    for(let i=0; i<player.lives; i++) hearts += "♥ ";
+    document.getElementById('disp-lives').innerText = hearts;
+
+    // HP Logic
+    document.getElementById('disp-hp-text').innerText = `${player.hp}/${player.maxHp}`;
+    const hpPercent = (player.hp / player.maxHp) * 100;
+    document.getElementById('disp-hp-bar').style.width = `${hpPercent}%`;
+
+    // Stats
+    let totalStr = player.str + (player.equipped.weapon?.str || 0) + (player.equipped.armor?.str || 0) + (player.equipped.accessory?.str || 0);
+    let totalDef = player.def + (player.equipped.weapon?.def || 0) + (player.equipped.armor?.def || 0) + (player.equipped.accessory?.def || 0);
+    let totalAgi = player.agi + (player.equipped.weapon?.agi || 0) + (player.equipped.armor?.agi || 0) + (player.equipped.accessory?.agi || 0);
+
+    document.getElementById('disp-str').innerText = totalStr;
+    document.getElementById('disp-def').innerText = totalDef;
+    document.getElementById('disp-agi').innerText = totalAgi;
+}
+
+/* --- GAMEPLAY LOGIC --- */
+
+function explore() {
+    if (player.lives <= 0) return log("Permainan berakhir. Silakan Reset.", "log-combat");
+
+    player.depth += Math.floor(Math.random() * 10) + 5; // Tambah kedalaman
+    
+    const encounterRoll = Math.random();
+
+    // 50% Musuh, 30% Item, 20% Kosong/Event
+    if (encounterRoll < 0.5) {
+        triggerCombat();
+    } else if (encounterRoll < 0.8) {
+        findLoot();
+    } else {
+        log(`Anda berjalan di kedalaman ${player.depth}m. Gua ini terasa sunyi...`, "log-info");
+    }
+    
+    saveGame();
+    updateUI();
+}
+
+function triggerCombat() {
+    // Enemy scaling based on depth
+    let difficultyIndex = Math.floor(player.depth / 100);
+    if (difficultyIndex >= ENEMY_TYPES.length) difficultyIndex = ENEMY_TYPES.length - 1;
+    
+    // Pick enemy (randomize slightly around difficulty)
+    let enemyIdx = Math.max(0, difficultyIndex - 1 + Math.floor(Math.random() * 3));
+    if (enemyIdx >= ENEMY_TYPES.length) enemyIdx = ENEMY_TYPES.length - 1;
+
+    const baseEnemy = ENEMY_TYPES[enemyIdx];
+    
+    // Scaling enemy stats
+    let enemy = {
+        name: baseEnemy.name,
+        hp: baseEnemy.baseHp + (player.depth * 0.5),
+        str: baseEnemy.baseStr + Math.floor(player.depth * 0.1),
+        maxHp: baseEnemy.baseHp + (player.depth * 0.5)
+    };
+
+    log(`MUNCOBA MELAWAN: ${enemy.name} (HP: ${Math.floor(enemy.hp)})!`, "log-combat");
+
+    // Combat Loop (Instant calculation)
+    let round = 1;
+    
+    // Player Total Stats
+    let pStr = player.str + (player.equipped.weapon?.str || 0) + (player.equipped.accessory?.str || 0);
+    let pDef = player.def + (player.equipped.armor?.def || 0) + (player.equipped.accessory?.def || 0);
+    let pAgi = player.agi + (player.equipped.weapon?.agi || 0) + (player.equipped.armor?.agi || 0) + (player.equipped.accessory?.agi || 0);
+
+    while (player.hp > 0 && enemy.hp > 0) {
+        // Player attacks
+        let pDmg = Math.max(1, pStr - (player.depth * 0.05)); // Enemy has implicit def based on depth
+        pDmg = Math.floor(pDmg * (0.8 + Math.random() * 0.4)); // Variance
+        
+        enemy.hp -= pDmg;
+
+        if (enemy.hp <= 0) {
+            log(`Menang! Anda mengalahkan ${enemy.name}.`, "log-loot");
+            // Chance to heal slightly or find extra loot could go here
+            break;
+        }
+
+        // Enemy attacks
+        // Agility check to dodge (Max 50% chance)
+        let dodgeChance = Math.min(50, pAgi) / 100;
+        if (Math.random() < dodgeChance) {
+            // Dodged!
+        } else {
+            let eDmg = Math.max(1, enemy.str - pDef);
+            player.hp -= Math.floor(eDmg);
+        }
+    }
+
+    if (player.hp <= 0) {
+        handleDeath(enemy.name);
+    }
+}
+
+function handleDeath(killer) {
+    player.hp = 0;
+    player.lives -= 1;
+    updateUI();
+    
+    log(`ANDA TEWAS oleh ${killer}!`, "log-combat");
+    
+    if (player.lives > 0) {
+        player.hp = player.maxHp;
+        log(`Nyawa tersisa: ${player.lives}. Anda bangkit kembali di tempat aman.`, "log-event");
+    } else {
+        log(`GAME OVER. Semua nyawa habis.`, "log-combat");
+        localStorage.removeItem('gemaAbyssSave'); // Clear save
+        // Disable controls logic here if needed
+    }
+}
+
+function findLoot() {
+    const roll = Math.random();
+    let category, item;
+
+    // Rarity determination
+    let rarity = "common";
+    if (roll > 0.95) rarity = "legendary";
+    else if (roll > 0.85) rarity = "epic";
+    else if (roll > 0.60) rarity = "rare";
+
+    const typeRoll = Math.random();
+    if (typeRoll < 0.3) category = "weapons";
+    else if (typeRoll < 0.6) category = "armors";
+    else if (typeRoll < 0.8) category = "accessories";
+    else category = "consumables";
+
+    // Filter items by rarity
+    let pool = ITEMS_DB[category].filter(i => i.rarity === rarity);
+    
+    // Fallback if no item of that rarity exists in category (e.g. legendary consumable)
+    if (pool.length === 0) pool = ITEMS_DB[category].filter(i => i.rarity === "common");
+
+    item = pool[Math.floor(Math.random() * pool.length)];
+
+    // Add unique ID to handle duplicates in inventory
+    const itemEntry = { ...item, id: Date.now(), category: category };
+    player.inventory.push(itemEntry);
+    
+    log(`Menemukan item: [${item.name}] (${item.rarity.toUpperCase()})`, "log-loot");
+}
+
+/* --- INVENTORY SYSTEM --- */
+
+function openInventory() {
+    const modal = document.getElementById('inventory-modal');
+    const list = document.getElementById('inventory-list');
+    list.innerHTML = "";
+
+    if (player.inventory.length === 0) {
+        list.innerHTML = "<div style='text-align:center; color:#777;'>Tas kosong.</div>";
+    }
+
+    player.inventory.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = `inv-item item-${item.rarity}`;
+        
+        // Build Stat String
+        let stats = [];
+        if(item.str) stats.push(`Str:+${item.str}`);
+        if(item.def) stats.push(`Def:+${item.def}`);
+        if(item.agi) stats.push(`Agi:+${item.agi}`);
+        if(item.heal) stats.push(`HP:+${item.heal}`);
+        if(item.life) stats.push(`Nyawa:+${item.life}`);
+
+        div.innerHTML = `
+            <div>
+                <strong>${item.name}</strong> <small>(${stats.join(', ')})</small>
+            </div>
+            <button onclick="useOrEquip(${index})">${item.category === 'consumables' ? 'Gunakan' : 'Pakai'}</button>
+        `;
+        list.appendChild(div);
+    });
+    
+    // Show Equipped
+    const equippedDiv = document.createElement('div');
+    equippedDiv.style.borderTop = "1px solid #444";
+    equippedDiv.style.marginTop = "10px";
+    equippedDiv.style.paddingTop = "10px";
+    equippedDiv.innerHTML = "<h3>Sedang Dipakai:</h3>";
+    
+    ['weapon', 'armor', 'accessory'].forEach(slot => {
+        if(player.equipped[slot]) {
+             equippedDiv.innerHTML += `<div class="inv-item item-${player.equipped[slot].rarity}">
+                ${slot.toUpperCase()}: ${player.equipped[slot].name}
+             </div>`;
+        }
+    });
+    list.appendChild(equippedDiv);
+
+    modal.style.display = "flex";
+}
+
+function closeInventory() {
+    document.getElementById('inventory-modal').style.display = "none";
+}
+
+function useOrEquip(index) {
+    const item = player.inventory[index];
+    
+    if (item.category === 'consumables') {
+        // Use Item
+        if (item.type === 'heal') {
+            if (player.hp >= player.maxHp) {
+                alert("Kesehatan sudah penuh!");
+                return;
+            }
+            player.hp = Math.min(player.maxHp, player.hp + item.heal);
+            log(`Menggunakan ${item.name}, HP pulih menjadi ${player.hp}.`, "log-loot");
+        } else if (item.type === 'life') {
+            player.lives++;
+            log(`Keajaiban! ${item.name} memberikan 1 nyawa ekstra.`, "log-event");
+        }
+        // Remove from inventory
+        player.inventory.splice(index, 1);
+    } else {
+        // Equip Item
+        const slotMap = { 'weapons': 'weapon', 'armors': 'armor', 'accessories': 'accessory' };
+        const slot = slotMap[item.category];
+
+        // If something is already equipped, put it back in inventory
+        if (player.equipped[slot]) {
+            player.inventory.push(player.equipped[slot]);
+        }
+
+        // Equip new one and remove from inventory
+        player.equipped[slot] = item;
+        player.inventory.splice(index, 1);
+        
+        log(`Memakai ${item.name}. Stats meningkat!`, "log-event");
+    }
+
+    saveGame();
+    updateUI();
+    openInventory(); // Refresh modal
+}
+
+// Start Game
+initGame();
+
+</script>
+</body>
+</html>
+
